@@ -1,0 +1,41 @@
+services:
+  proxy:
+    image: ${HEADROOM_IMAGE:-ghcr.io/headroomlabs-ai/headroom:0.41.0}
+    entrypoint: ["headroom", "proxy"]
+    working_dir: /workspace
+    restart: unless-stopped
+    environment:
+      HOME: /tmp/headroom-home
+      HF_HOME: /tmp/headroom-home/.headroom/cache/huggingface
+      XDG_CACHE_HOME: /tmp/headroom-home/.headroom/cache
+      HEADROOM_HOST: 0.0.0.0
+      HEADROOM_PORT: ${HEADROOM_PORT:-8787}
+      HEADROOM_PROXY_TOKEN: ${HEADROOM_PROXY_TOKEN:-}
+      # The proxy is exposed only on host loopback below. Headroom requires an
+      # explicit acknowledgement when it binds to all interfaces in Docker.
+      HEADROOM_ALLOW_UNAUTHENTICATED_BIND: "1"
+      HEADROOM_WORKSPACE_DIR: /tmp/headroom-home/.headroom
+      HEADROOM_CONFIG_DIR: /tmp/headroom-home/.headroom/config
+      HEADROOM_BEACON: "off"
+      DO_NOT_TRACK: "1"
+    ports:
+      - "127.0.0.1:${HEADROOM_PORT:-8787}:${HEADROOM_PORT:-8787}"
+    volumes:
+      - "${HEADROOM_WORKSPACE:-.}:/workspace"
+      - "${HEADROOM_HOST_HOME:?set HEADROOM_HOST_HOME}/.headroom:/tmp/headroom-home/.headroom"
+      - "${HEADROOM_HOST_HOME:?set HEADROOM_HOST_HOME}/.codex:/tmp/headroom-home/.codex"
+    command: ["--host", "0.0.0.0", "--port", "${HEADROOM_PORT:-8787}"]
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - >-
+          import os, urllib.request;
+          urllib.request.urlopen(
+          'http://127.0.0.1:' + os.environ['HEADROOM_PORT'] + '/readyz',
+          timeout=2)
+      interval: 5s
+      timeout: 3s
+      retries: 24
+      start_period: 20s
